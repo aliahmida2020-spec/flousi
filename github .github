@@ -1,0 +1,30 @@
+name: build
+on: workflow_dispatch
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: unzip -o 'flousi*.zip'
+      - run: npm install
+      - run: npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#0d1c3f' --splashBackgroundColor '#0d1c3f'
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug bundleRelease
+      - name: sign
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          echo "$KEY_BASE64" | base64 -d > key.jks
+          jarsigner -keystore key.jks -storepass "$KEY_PASS" android/app/build/outputs/bundle/release/app-release.aab flousi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flousi
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
